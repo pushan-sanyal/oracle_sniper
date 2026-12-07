@@ -184,10 +184,11 @@ def is_capacity_error(err):
 
 def find_existing_instance(compute):
     instances = oci.pagination.list_call_get_all_results(
-        compute.list_instances, compartment_id=COMPARTMENT, display_name=DISPLAY_NAME
+        compute.list_instances, compartment_id=COMPARTMENT
     ).data
     for inst in instances:
-        if inst.lifecycle_state not in ("TERMINATED", "TERMINATING"):
+        if (inst.lifecycle_state not in ("TERMINATED", "TERMINATING") and
+                (inst.display_name == DISPLAY_NAME or inst.shape == SHAPE)):
             return inst
     return None
 
@@ -322,8 +323,35 @@ def run():
                     boot_volume_vpus_per_gb=10
                 ),
                 is_pv_encryption_in_transit_enabled=True,
+                availability_config=oci.core.models.LaunchInstanceAvailabilityConfigDetails(
+                    recovery_action="RESTORE_INSTANCE"
+                ),
+                agent_config=oci.core.models.LaunchInstanceAgentConfigDetails(
+                    is_management_disabled=False,
+                    is_monitoring_disabled=False,
+                    plugins_config=[
+                        oci.core.models.InstanceAgentPluginConfigDetails(name=name, desired_state=state)
+                        for name, state in (
+                            ("WebLogic Management Service", "DISABLED"),
+                            ("Vulnerability Scanning", "DISABLED"),
+                            ("Oracle Java Management Service", "DISABLED"),
+                            ("OS Management Hub Agent", "DISABLED"),
+                            ("Management Agent", "DISABLED"),
+                            ("Fleet Application Management Service", "DISABLED"),
+                            ("Custom Logs Monitoring", "ENABLED"),
+                            ("Compute RDMA GPU Monitoring", "DISABLED"),
+                            ("Compute Instance Run Command", "ENABLED"),
+                            ("Compute Instance Monitoring", "ENABLED"),
+                            ("Compute HPC RDMA Auto-Configuration", "DISABLED"),
+                            ("Compute HPC RDMA Authentication", "DISABLED"),
+                            ("Cloud Guard Workload Protection", "ENABLED"),
+                            ("Block Volume Management", "DISABLED"),
+                            ("Bastion", "DISABLED"),
+                        )
+                    ],
+                ),
                 create_vnic_details=oci.core.models.CreateVnicDetails(
-                    subnet_id=subnet_id, assign_public_ip=True,
+                    subnet_id=subnet_id, assign_public_ip=True, assign_ipv6_ip=False,
                     assign_private_dns_record=True
                 ),
                 instance_options=oci.core.models.InstanceOptions(

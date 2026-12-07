@@ -63,7 +63,7 @@ jobs:
         run: python oracle_sniper.py
 
       - name: Disable workflow on success or unexpected error
-        if: always() && (steps.snipe.outputs.done == 'true' || steps.snipe.outcome == 'failure')
+        if: always() && (steps.snipe.outputs.done == 'true' || failure())
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable oci-sniper.yml --repo "${{ github.repository }}"
