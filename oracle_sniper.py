@@ -117,13 +117,17 @@ AVAILABILITY_DOMAIN = env("OCI_AVAILABILITY_DOMAIN")  # auto-detected if empty
 
 SHAPE = env("SHAPE", "VM.Standard.A1.Flex")
 # Tried in order on every attempt: biggest free size first, then smaller ones.
-SHAPE_CONFIGS = parse_shapes(env("SHAPE_CONFIGS", "2:12,1:6"))
+SHAPE_CONFIGS = parse_shapes(env("SHAPE_CONFIGS", "2:12"))
+if SHAPE != "VM.Standard.A1.Flex" or SHAPE_CONFIGS != [(2.0, 12.0)]:
+    fail("Only the requested A1 Flex 2 OCPU / 12 GB configuration is allowed.")
 # Fixed shapes (e.g. VM.Standard.E2.1.Micro) take no size; try them once per attempt.
 IS_FLEX = SHAPE.endswith(".Flex")
 if not IS_FLEX:
     SHAPE_CONFIGS = [(0, 0)]
-BOOT_VOLUME_GB = int(env("BOOT_VOLUME_GB", "100"))
-DISPLAY_NAME = env("DISPLAY_NAME", "free-arm-server")
+BOOT_VOLUME_GB = int(env("BOOT_VOLUME_GB", "50"))
+if BOOT_VOLUME_GB != 50 or OCI_CONFIG["region"] != "eu-frankfurt-1" or not SUBNET_OCID or not IMAGE_OCID:
+    fail("Frankfurt, the existing subnet and image, and a 50 GB boot volume are required.")
+DISPLAY_NAME = env("DISPLAY_NAME", "frankfurt-a1-server")
 OS_NAME = env("OS_NAME", "Canonical Ubuntu")
 OS_VERSION = env("OS_VERSION", "24.04")
 
@@ -282,7 +286,10 @@ def run():
         set_github_output("done", "true")
         return
 
-    ad = pick_availability_domain(identity)
+    domains = identity.list_availability_domains(compartment_id=TENANCY).data
+    if len(domains) != 3:
+        fail("Expected three Frankfurt availability domains; stopping safely.")
+    domains = sorted([d.name for d in domains])
     subnet_id = pick_subnet(network)
     image_id = pick_image(compute)
     sizes = ", ".join(f"{o:g} OCPU/{m:g} GB" for o, m in SHAPE_CONFIGS) if IS_FLEX else "fixed size"
@@ -291,7 +298,12 @@ def run():
     deadline = time.time() + RUN_MINUTES * 60
     attempt = 0
     while True:
+        if find_existing_instance(compute):
+            log("Instance already exists. Stopping retries.")
+            set_github_output("done", "true")
+            return
         attempt += 1
+        ad = domains[(attempt - 1) % len(domains)]
         wait = RETRY_INTERVAL
         limit_hits = 0
 
@@ -306,10 +318,16 @@ def run():
                     ocpus=ocpus, memory_in_gbs=mem
                 ) if IS_FLEX else None,
                 source_details=oci.core.models.InstanceSourceViaImageDetails(
-                    image_id=image_id, boot_volume_size_in_gbs=BOOT_VOLUME_GB
+                    image_id=image_id, boot_volume_size_in_gbs=BOOT_VOLUME_GB,
+                    boot_volume_vpus_per_gb=10
                 ),
+                is_pv_encryption_in_transit_enabled=True,
                 create_vnic_details=oci.core.models.CreateVnicDetails(
-                    subnet_id=subnet_id, assign_public_ip=True
+                    subnet_id=subnet_id, assign_public_ip=True,
+                    assign_private_dns_record=True
+                ),
+                instance_options=oci.core.models.InstanceOptions(
+                    are_legacy_imds_endpoints_disabled=True
                 ),
                 metadata={"ssh_authorized_keys": SSH_PUBLIC_KEY},
             )
