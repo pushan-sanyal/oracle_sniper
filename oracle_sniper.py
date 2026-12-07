@@ -358,11 +358,13 @@ def run():
                 raise
 
             mask(inst.id)
+            # Stop even if polling fails or the instance is still provisioning.
+            set_github_output("done", "true")
             log(f"Launch accepted with {size}! Waiting for RUNNING...")
             state = wait_until_running(compute, inst.id)
             if state in ("TERMINATED", "TERMINATING"):
-                log(f"Instance went to {state} (capacity reclaimed). Retrying.")
-                continue
+                log(f"Instance went to {state}. Stopping for manual review.")
+                return
 
             ip = public_ip_of(compute, network, inst.id)
             mask(ip)

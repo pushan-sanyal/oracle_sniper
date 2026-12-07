@@ -62,8 +62,8 @@ jobs:
           RETRY_INTERVAL_SECONDS: ${{ vars.RETRY_INTERVAL_SECONDS }}
         run: python oracle_sniper.py
 
-      - name: Disable this workflow (instance obtained)
-        if: steps.snipe.outputs.done == 'true'
+      - name: Disable workflow on success or unexpected error
+        if: always() && (steps.snipe.outputs.done == 'true' || steps.snipe.outcome == 'failure')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable oci-sniper.yml --repo "${{ github.repository }}"
