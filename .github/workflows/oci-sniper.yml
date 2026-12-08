@@ -62,6 +62,12 @@ jobs:
           RETRY_INTERVAL_SECONDS: ${{ vars.RETRY_INTERVAL_SECONDS }}
         run: python oracle_sniper.py
 
+      - name: Start next retry window
+        if: steps.snipe.outcome == 'success' && steps.snipe.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run oci-sniper.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
+
       - name: Disable workflow on success or unexpected error
         if: always() && (steps.snipe.outputs.done == 'true' || failure())
         env:

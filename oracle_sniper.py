@@ -416,6 +416,7 @@ def run():
 
         if time.time() + wait > deadline:
             log(f"No capacity this run ({attempt} attempt(s)). Next scheduled run will retry.")
+            set_github_output("retry", "true")
             return
         time.sleep(wait)
 
