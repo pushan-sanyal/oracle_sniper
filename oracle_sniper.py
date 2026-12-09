@@ -132,7 +132,7 @@ OS_NAME = env("OS_NAME", "Canonical Ubuntu")
 OS_VERSION = env("OS_VERSION", "24.04")
 
 RETRY_INTERVAL = int(env("RETRY_INTERVAL_SECONDS", "60"))
-RUN_MINUTES = float(env("RUN_MINUTES", "330"))  # stop before the hosted runner limit
+RUN_MINUTES = float(env("RUN_MINUTES", "10"))
 
 SMTP_HOST = env("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(env("SMTP_PORT", "465"))
@@ -416,7 +416,6 @@ def run():
 
         if time.time() + wait > deadline:
             log(f"No capacity this run ({attempt} attempt(s)). Next scheduled run will retry.")
-            set_github_output("retry", "true")
             return
         time.sleep(wait)
 

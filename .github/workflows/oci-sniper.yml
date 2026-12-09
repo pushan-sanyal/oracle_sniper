@@ -7,8 +7,8 @@ name: OCI A1 Sniper
 
 on:
   schedule:
-    # Every 15 min. GitHub cron is best-effort and can start a few minutes late.
-    - cron: "7,22,37,52 * * * *"
+    # Run a short retry window once an hour.
+    - cron: "22 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   snipe:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -61,12 +61,6 @@ jobs:
           RUN_MINUTES: ${{ vars.RUN_MINUTES }}
           RETRY_INTERVAL_SECONDS: ${{ vars.RETRY_INTERVAL_SECONDS }}
         run: python oracle_sniper.py
-
-      - name: Start next retry window
-        if: steps.snipe.outcome == 'success' && steps.snipe.outputs.retry == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run oci-sniper.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
 
       - name: Disable workflow on success or unexpected error
         if: always() && (steps.snipe.outputs.done == 'true' || failure())
